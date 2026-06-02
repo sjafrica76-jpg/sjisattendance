@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Attendance Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Custom fonts and base styles */
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        
+        /* Matrix Table Responsiveness */
+        .matrix-container {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            max-height: 65vh;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05);
+        }
+        .matrix-table {
+            min-width: 900px; /* Forces horizontal scroll on small screens */
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .matrix-table th, .matrix-table td {
+            min-width: 65px;
+            text-align: center;
+            font-size: 0.75rem;
+            padding: 8px 4px;
+            border-bottom: 1px solid #f1f5f9;
+            border-right: 1px solid #f1f5f9;
+        }
+        .matrix-table th:first-child, .matrix-table td:first-child {
+            min-width: 140px;
+            max-width: 140px;
+            text-align: left;
+            position: sticky;
+            left: 0;
+            background-color: white;
+            z-index: 10;
+            font-weight: 600;
+            color: #334155;
+            box-shadow: 2px 0 5px -2px rgb(0 0 0 / 0.1);
+        }
+        .matrix-table thead th {
+            position: sticky;
+            top: 0;
+            background-color: #f8fafc;
+            z-index: 20;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            font-size: 0.65rem;
+            letter-spacing: 0.05em;
+        }
+        .matrix-table thead th:first-child {
+            z-index: 30;
+            background-color: #f1f5f9;
+        }
+
+        /* Status Colors */
+        .status-present { background-color: #ecfdf5; color: #065f46; font-weight: 600; }
+        .status-partial { background-color: #fffbeb; color: #92400e; font-weight: 600; }
+        .status-absent { background-color: #fef2f2; color: #991b1b; font-weight: 500; }
+
+        /* Toggle Tabs */
+        .tab-btn {
+            transition: all 0.2s ease;
+        }
+        .tab-btn.active {
+            background-color: #1e293b;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        /* Print Styles */
+        @media print {
+            .no-print { display: none !important; }
+            .print-show { display: block !important; }
+            .matrix-container { max-height: none; overflow: visible; box-shadow: none; border: none; }
+            body { background: white; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div class="container mx-auto px-4 py-6 max-w-7xl">
+        
+        <!-- HEADER WITH LOGO -->
+        <header class="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div class="flex items-center gap-4">
+                <!-- REPLACE 'YOUR_SCHOOL_LOGO_URL_HERE.png' WITH YOUR ACTUAL LOGO -->
+                <div class="bg-white p-2 rounded-xl shadow-sm border border-slate-200">
+                    <img src="logo.png" alt="School Logo" class="h-10 w-50 object-contain" onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzNjODJmNiI+PHBhdGggZD0iTTEyIDNMMCA5bDEyIDYgOS00LjVWMTdoMlY5TDEyIDN6Ii8+PHBhdGggZD0iTTIgMTkuNXYzbDEwIDUgMTAtNXYtM0wxMiAyMmwtMTAtNXoiLz48L3N2Zz4='">
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Attendance Dashboard</h1>
+                    <p class="text-slate-500 text-sm font-medium">May 2026 • Executive Summary • 12 Staff Members</p>
+                </div>
+            </div>
+            <button onclick="window.print()" class="no-print bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition shadow-sm flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                Export PDF
+            </button>
+        </header>
+
+        <!-- KPI CARDS -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4 mb-8">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition">
+                <p class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider">Total Staff</p>
+                <p class="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">12</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition">
+                <p class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider">Days Covered</p>
+                <p class="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">18</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition">
+                <p class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider">Total Hours</p>
+                <p class="text-xl md:text-2xl font-extrabold text-blue-600 mt-1">1,604h</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition">
+                <p class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider">Avg Hours/Day</p>
+                <p class="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">9.3h</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition">
+                <p class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider">Earliest In</p>
+                <p class="text-xl md:text-2xl font-extrabold text-emerald-600 mt-1">05:45</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-black-100 hover:shadow-md transition bg-red-50/50">
+                <p class="text-[10px] md:text-xs font-bold text-red-400 uppercase tracking-wider">Number of Teachers</p>
+                <p class="text-xl md:text-2xl font-extrabold text-red-600 mt-1">12</p>
+            </div>
+        </div>
+
+        <!-- VIEW TOGGLE -->
+        <div class="no-print mb-6 flex justify-center">
+            <div class="bg-white p-1.5 rounded-xl shadow-sm border border-slate-200 inline-flex gap-1">
+                <button onclick="switchView('charts')" id="btn-charts" class="tab-btn active px-4 md:px-6 py-2.5 rounded-lg text-sm font-semibold text-slate-600 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                    Daily Charts
+                </button>
+                <button onclick="switchView('table')" id="btn-table" class="tab-btn px-4 md:px-6 py-2.5 rounded-lg text-sm font-semibold text-slate-600 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                    Attendance Matrix
+                </button>
+            </div>
+        </div>
+
+        <!-- CHARTS SECTION (Per Day) -->
+        <section id="view-charts" class="print-show">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                    <h2 class="text-base font-bold mb-1 text-slate-800">Total Team Hours per Day</h2>
+                    <p class="text-xs text-slate-400 mb-4">Total productive hours logged by all 12 staff members each day.</p>
+                    <div class="h-72 md:h-80">
+                        <canvas id="dailyHoursChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                    <h2 class="text-base font-bold mb-1 text-slate-800">Average Clock-In Time per Day</h2>
+                    <p class="text-xs text-slate-400 mb-4">Average arrival time of the team, indicating daily punctuality trends.</p>
+                    <div class="h-72 md:h-80">
+                        <canvas id="dailyClockInChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TABLE SECTION -->
+        <section id="view-table" class="hidden print-show mt-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800">Attendance Matrix (May 2026)</h2>
+                        <p class="text-xs text-slate-400">Scroll horizontally to view all days. Staff names remain fixed.</p>
+                    </div>
+                    <div class="hidden md:flex gap-3 text-xs font-medium">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-200"></span> Complete</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-200"></span> Partial</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-red-100 border border-red-200"></span> Absent</span>
+                    </div>
+                </div>
+                <div class="matrix-container">
+                    <table class="matrix-table w-full" id="matrix-table">
+                        <thead>
+                            <tr id="matrix-header"></tr>
+                        </thead>
+                        <tbody id="matrix-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. DATA STRUCTURE
+        // ==========================================
+        const dashboardData = {
+          "summary": [
+            {"name": "Williams Yeboah", "total_hours": 158.68, "missing_records": 1, "earliest_in": "07:43"},
+            {"name": "Agnes Duah", "total_hours": 196.44, "missing_records": 2, "earliest_in": "05:45"},
+            {"name": "Sophia Asantewaa", "total_hours": 173.34, "missing_records": 0, "earliest_in": "06:55"},
+            {"name": "Blessing Allorse", "total_hours": 170.48, "missing_records": 0, "earliest_in": "07:09"},
+            {"name": "Stella Tibo", "total_hours": 173.54, "missing_records": 0, "earliest_in": "07:12"},
+            {"name": "Jones Owusu", "total_hours": 137.12, "missing_records": 4, "earliest_in": "06:42"},
+            {"name": "Janet Boateng", "total_hours": 160.16, "missing_records": 1, "earliest_in": "06:57"},
+            {"name": "Mercy Asante", "total_hours": 176.71, "missing_records": 0, "earliest_in": "06:56"},
+            {"name": "Morris Kuffuor", "total_hours": 55.73, "missing_records": 2, "earliest_in": "07:22"},
+            {"name": "Urbain Badou Adekin Cedric", "total_hours": 183.98, "missing_records": 0, "earliest_in": "06:55"},
+            {"name": "Mary Baah", "total_hours": 68.5, "missing_records": 1, "earliest_in": "06:52"},
+            {"name": "Ayorkor Salomey", "total_hours": 49.41, "missing_records": 1, "earliest_in": "07:03"}
+          ],
+          "matrix": {
+            "Williams Yeboah": {"5": {"in": "07:47", "out": "17:14"}, "6": {"in": "07:56", "out": "17:02"}, "7": {"in": "07:56", "out": "17:01"}, "8": {"in": "07:55", "out": "18:20"}, "11": {"in": "07:47", "out": "18:21"}, "12": {"in": "07:47", "out": "17:00"}, "13": {"in": "07:55", "out": "16:56"}, "14": {"in": "07:47", "out": "17:34"}, "15": {"in": "08:15", "out": "17:12"}, "18": {"in": "07:58", "out": "16:47"}, "19": {"in": "07:51", "out": "16:39"}, "20": {"in": "09:22", "out": ""}, "21": {"in": "07:59", "out": "18:07"}, "22": {"in": "07:43", "out": "16:38"}, "25": {"in": "07:59", "out": "15:30"}, "26": {"in": "07:53", "out": "16:50"}, "28": {"in": "07:47", "out": "18:44"}, "29": {"in": "07:55", "out": "16:55"}},
+            "Agnes Duah": {"5": {"in": "06:17", "out": "21:16"}, "6": {"in": "06:33", "out": "21:34"}, "7": {"in": "05:45", "out": "19:48"}, "8": {"in": "07:18", "out": "18:26"}, "11": {"in": "06:19", "out": ""}, "12": {"in": "06:23", "out": ""}, "13": {"in": "06:24", "out": "18:21"}, "14": {"in": "06:22", "out": "17:28"}, "15": {"in": "06:31", "out": "18:21"}, "18": {"in": "06:18", "out": "17:48"}, "19": {"in": "06:19", "out": "17:44"}, "20": {"in": "06:26", "out": "17:05"}, "21": {"in": "06:25", "out": "18:03"}, "22": {"in": "05:53", "out": "18:00"}, "25": {"in": "06:26", "out": "17:33"}, "26": {"in": "06:28", "out": "19:53"}, "28": {"in": "06:23", "out": "18:50"}, "29": {"in": "06:29", "out": "18:33"}},
+            "Sophia Asantewaa": {"5": {"in": "07:11", "out": "17:03"}, "6": {"in": "07:16", "out": "16:39"}, "7": {"in": "07:30", "out": "16:42"}, "8": {"in": "07:34", "out": "16:49"}, "11": {"in": "06:55", "out": "16:54"}, "12": {"in": "07:06", "out": "16:44"}, "13": {"in": "07:09", "out": "16:37"}, "14": {"in": "07:20", "out": "17:03"}, "15": {"in": "07:42", "out": "17:02"}, "18": {"in": "07:07", "out": "17:17"}, "19": {"in": "07:06", "out": "16:40"}, "20": {"in": "07:06", "out": "16:57"}, "21": {"in": "07:12", "out": "18:04"}, "22": {"in": "07:55", "out": "16:39"}, "25": {"in": "07:16", "out": "16:41"}, "26": {"in": "07:26", "out": "16:39"}, "28": {"in": "07:21", "out": "17:51"}, "29": {"in": "07:35", "out": "16:46"}},
+            "Blessing Allorse": {"5": {"in": "07:26", "out": "16:58"}, "6": {"in": "07:22", "out": "16:58"}, "7": {"in": "07:36", "out": "16:42"}, "8": {"in": "07:44", "out": "16:49"}, "11": {"in": "07:17", "out": "16:49"}, "12": {"in": "07:37", "out": "16:42"}, "13": {"in": "07:37", "out": "16:39"}, "14": {"in": "07:25", "out": "16:56"}, "15": {"in": "07:42", "out": "16:41"}, "18": {"in": "07:19", "out": "17:16"}, "19": {"in": "07:10", "out": "16:37"}, "20": {"in": "07:27", "out": "16:59"}, "21": {"in": "07:13", "out": "18:02"}, "22": {"in": "07:09", "out": "16:34"}, "25": {"in": "07:16", "out": "16:34"}, "26": {"in": "07:29", "out": "16:34"}, "28": {"in": "07:27", "out": "17:51"}, "29": {"in": "07:38", "out": "16:43"}},
+            "Stella Tibo": {"5": {"in": "07:27", "out": "17:00"}, "6": {"in": "07:23", "out": "16:57"}, "7": {"in": "07:36", "out": "16:48"}, "8": {"in": "07:32", "out": "17:09"}, "11": {"in": "07:21", "out": "16:53"}, "12": {"in": "07:31", "out": "17:01"}, "13": {"in": "07:25", "out": "16:49"}, "14": {"in": "07:23", "out": "16:55"}, "15": {"in": "07:27", "out": "17:04"}, "18": {"in": "07:25", "out": "16:43"}, "19": {"in": "07:22", "out": "17:03"}, "20": {"in": "07:27", "out": "16:58"}, "21": {"in": "07:21", "out": "18:02"}, "22": {"in": "07:18", "out": "16:52"}, "25": {"in": "07:12", "out": "16:54"}, "26": {"in": "07:27", "out": "17:01"}, "28": {"in": "07:19", "out": "17:58"}, "29": {"in": "07:41", "out": "17:02"}},
+            "Jones Owusu": {"5": {"in": "07:16", "out": "17:04"}, "6": {"in": "07:26", "out": "16:58"}, "7": {"in": "07:36", "out": "17:19"}, "8": {"in": "07:32", "out": ""}, "11": {"in": "07:09", "out": "16:57"}, "12": {"in": "07:32", "out": ""}, "13": {"in": "06:42", "out": "16:53"}, "14": {"in": "07:36", "out": "17:14"}, "15": {"in": "07:40", "out": "17:12"}, "18": {"in": "07:46", "out": "17:16"}, "19": {"in": "07:45", "out": "16:57"}, "20": {"in": "", "out": "17:00"}, "21": {"in": "07:25", "out": "18:02"}, "22": {"in": "07:34", "out": "16:47"}, "25": {"in": "07:19", "out": "16:53"}, "26": {"in": "07:27", "out": "17:33"}, "28": {"in": "07:10", "out": "17:53"}, "29": {"in": "07:23", "out": ""}},
+            "Janet Boateng": {"5": {"in": "07:17", "out": "17:06"}, "6": {"in": "07:27", "out": "16:40"}, "7": {"in": "", "out": "16:42"}, "8": {"in": "07:47", "out": "16:16"}, "11": {"in": "07:25", "out": "16:53"}, "12": {"in": "07:25", "out": "16:43"}, "13": {"in": "07:38", "out": "16:37"}, "14": {"in": "07:11", "out": "16:43"}, "15": {"in": "08:06", "out": "16:21"}, "18": {"in": "06:57", "out": "17:15"}, "19": {"in": "07:16", "out": "16:39"}, "20": {"in": "07:20", "out": "16:57"}, "21": {"in": "07:32", "out": "18:04"}, "22": {"in": "07:38", "out": "16:41"}, "25": {"in": "07:16", "out": "16:40"}, "26": {"in": "07:42", "out": "16:40"}, "28": {"in": "07:09", "out": "17:50"}, "29": {"in": "07:34", "out": "16:45"}},
+            "Mercy": {"5": {"in": "07:16", "out": "17:06"}, "6": {"in": "06:56", "out": "16:59"}, "7": {"in": "07:10", "out": "17:14"}, "8": {"in": "07:19", "out": "17:08"}, "11": {"in": "07:22", "out": "17:01"}, "12": {"in": "07:18", "out": "17:04"}, "13": {"in": "07:10", "out": "16:57"}, "14": {"in": "07:10", "out": "17:03"}, "15": {"in": "07:18", "out": "17:02"}, "18": {"in": "07:25", "out": "16:51"}, "19": {"in": "07:22", "out": "16:57"}, "20": {"in": "07:05", "out": "16:58"}, "21": {"in": "07:21", "out": "18:02"}, "22": {"in": "07:22", "out": "16:47"}, "25": {"in": "07:31", "out": "16:54"}, "26": {"in": "07:42", "out": "16:56"}, "28": {"in": "07:11", "out": "17:55"}, "29": {"in": "07:16", "out": "17:04"}},
+            "Morris": {"19": {"in": "", "out": "17:02"}, "20": {"in": "08:25", "out": "17:03"}, "21": {"in": "07:22", "out": "18:05"}, "22": {"in": "08:06", "out": "16:51"}, "25": {"in": "07:52", "out": "17:07"}, "26": {"in": "07:48", "out": "17:03"}, "28": {"in": "07:25", "out": ""}, "29": {"in": "07:55", "out": "17:03"}},
+            "Cedric": {"5": {"in": "07:26", "out": "17:23"}, "6": {"in": "07:12", "out": "16:45"}, "7": {"in": "07:16", "out": "17:38"}, "8": {"in": "07:18", "out": "17:02"}, "11": {"in": "07:20", "out": "16:49"}, "12": {"in": "07:29", "out": "18:42"}, "13": {"in": "07:11", "out": "16:46"}, "14": {"in": "07:06", "out": "16:49"}, "15": {"in": "07:27", "out": "17:16"}, "18": {"in": "06:56", "out": "16:49"}, "19": {"in": "07:01", "out": "17:05"}, "20": {"in": "07:06", "out": "17:27"}, "21": {"in": "07:16", "out": "19:00"}, "22": {"in": "06:56", "out": "17:03"}, "25": {"in": "07:03", "out": "16:56"}, "26": {"in": "07:04", "out": "17:48"}, "28": {"in": "06:55", "out": "18:16"}, "29": {"in": "06:57", "out": "17:24"}},
+            "Baah": {"19": {"in": "", "out": "16:39"}, "20": {"in": "06:52", "out": "16:46"}, "21": {"in": "07:21", "out": "17:37"}, "22": {"in": "07:14", "out": "16:41"}, "25": {"in": "07:21", "out": "16:48"}, "26": {"in": "07:23", "out": "16:40"}, "28": {"in": "07:11", "out": "17:50"}, "29": {"in": "07:13", "out": "16:43"}},
+            "Ayorkor": {"19": {"in": "", "out": "16:57"}, "20": {"in": "07:03", "out": "17:00"}, "21": {"in": "07:31", "out": "18:05"}, "26": {"in": "07:11", "out": "16:52"}, "28": {"in": "07:33", "out": "17:50"}, "29": {"in": "07:42", "out": "16:38"}}
+          }
+        };
+
+        // ==========================================
+        // 2. CALCULATE PER DAY STATS
+        // ==========================================
+        const dailyStats = {};
+        for (let d = 1; d <= 31; d++) {
+            dailyStats[d] = { totalHours: 0, clockInMinutes: [], presentCount: 0 };
+        }
+
+        for (const [name, days] of Object.entries(dashboardData.matrix)) {
+            for (const [day, times] of Object.entries(days)) {
+                const dayNum = parseInt(day);
+                dailyStats[dayNum].presentCount++;
+                
+                if (times.in) {
+                    const [inH, inM] = times.in.split(':').map(Number);
+                    dailyStats[dayNum].clockInMinutes.push(inH * 60 + inM);
+                }
+                
+                if (times.in && times.out) {
+                    const [inH, inM] = times.in.split(':').map(Number);
+                    const [outH, outM] = times.out.split(':').map(Number);
+                    let hours = (outH + outM/60) - (inH + inM/60);
+                    if (hours < 0) hours += 24;
+                    dailyStats[dayNum].totalHours += hours;
+                }
+            }
+        }
+
+        // Filter to only days with data for cleaner charts
+        const activeDays = Object.keys(dailyStats)
+            .filter(d => dailyStats[d].presentCount > 0)
+            .map(Number)
+            .sort((a, b) => a - b);
+
+        const chartLabels = activeDays.map(d => `May ${d}`);
+        const chartHoursData = activeDays.map(d => parseFloat(dailyStats[d].totalHours.toFixed(1)));
+        const chartClockInData = activeDays.map(d => {
+            const mins = dailyStats[d].clockInMinutes;
+            const avg = mins.reduce((a, b) => a + b, 0) / mins.length;
+            return Math.round(avg);
+        });
+
+        // ==========================================
+        // 3. RENDER CHARTS (Per Day Bar Charts)
+        // ==========================================
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#1e293b',
+                    padding: 10,
+                    cornerRadius: 8,
+                    titleFont: { size: 12, weight: 'bold' },
+                    bodyFont: { size: 12 }
+                }
+            },
+            scales: {
+                x: { 
+                    grid: { display: false },
+                    ticks: { font: { size: 10 }, color: '#64748b' }
+                },
+                y: { 
+                    beginAtZero: true,
+                    grid: { color: '#f1f5f9' },
+                    ticks: { font: { size: 10 }, color: '#64748b' }
+                }
+            }
+        };
+
+        new Chart(document.getElementById('dailyHoursChart'), {
+            type: 'bar',
+            data: {
+                labels: chartLabels,
+                datasets: [{
+                    label: 'Total Hours',
+                    data: chartHoursData,
+                    backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    borderWidth: 1,
+                    borderRadius: 6,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                ...chartOptions,
+                scales: {
+                    ...chartOptions.scales,
+                    y: { 
+                        ...chartOptions.scales.y,
+                        title: { display: true, text: 'Total Hours', font: { size: 11, weight: 'bold' }, color: '#94a3b8' }
+                    }
+                }
+            }
+        });
+
+        new Chart(document.getElementById('dailyClockInChart'), {
+            type: 'bar',
+            data: {
+                labels: chartLabels,
+                datasets: [{
+                    label: 'Avg Clock-In',
+                    data: chartClockInData,
+                    backgroundColor: 'rgba(16, 185, 129, 0.8)',
+                    borderColor: 'rgba(16, 185, 129, 1)',
+                    borderWidth: 1,
+                    borderRadius: 6,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                ...chartOptions,
+                scales: {
+                    ...chartOptions.scales,
+                    y: { 
+                        ...chartOptions.scales.y,
+                        title: { display: true, text: 'Time (HH:MM)', font: { size: 11, weight: 'bold' }, color: '#94a3b8' },
+                        ticks: {
+                            ...chartOptions.scales.y.ticks,
+                            callback: function(value) {
+                                const h = Math.floor(value / 60);
+                                const m = value % 60;
+                                return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    ...chartOptions.plugins,
+                    tooltip: {
+                        ...chartOptions.plugins.tooltip,
+                        callbacks: {
+                            label: function(context) {
+                                const mins = context.raw;
+                                const h = Math.floor(mins / 60);
+                                const m = mins % 60;
+                                return ` Avg Time: ${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // ==========================================
+        // 4. RENDER MATRIX TABLE
+        // ==========================================
+        const thead = document.getElementById('matrix-header');
+        const tbody = document.getElementById('matrix-body');
+        
+        // Header
+        let headerHTML = `<th class="text-left px-3">Staff Name</th>`;
+        activeDays.forEach(day => {
+            headerHTML += `<th>${day}</th>`;
+        });
+        thead.innerHTML = headerHTML;
+
+        // Body
+        const names = dashboardData.summary.map(s => s.name);
+        names.forEach(name => {
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-slate-50 transition";
+            
+            let rowHTML = `<td class="px-3 py-2">${name}</td>`;
+            
+            activeDays.forEach(day => {
+                const dayData = dashboardData.matrix[name] ? dashboardData.matrix[name][day.toString()] : null;
+                
+                if (dayData) {
+                    if (dayData.in && dayData.out) {
+                        rowHTML += `<td class="status-present"><div class="text-[11px]">${dayData.in}</div><div class="text-[11px] opacity-70">${dayData.out}</div></td>`;
+                    } else {
+                        const time = dayData.in || dayData.out || '-';
+                        rowHTML += `<td class="status-partial"><div class="text-[11px]">${time}</div><div class="text-[9px] font-bold text-red-500">MISSING</div></td>`;
+                    }
+                } else {
+                    rowHTML += `<td class="status-absent">-</td>`;
+                }
+            });
+            
+            tr.innerHTML = rowHTML;
+            tbody.appendChild(tr);
+        });
+
+        // ==========================================
+        // 5. VIEW TOGGLE LOGIC
+        // ==========================================
+        function switchView(view) {
+            const chartsSection = document.getElementById('view-charts');
+            const tableSection = document.getElementById('view-table');
+            const btnCharts = document.getElementById('btn-charts');
+            const btnTable = document.getElementById('btn-table');
+
+            if (view === 'charts') {
+                chartsSection.classList.remove('hidden');
+                tableSection.classList.add('hidden');
+                btnCharts.classList.add('active');
+                btnTable.classList.remove('active');
+            } else {
+                chartsSection.classList.add('hidden');
+                tableSection.classList.remove('hidden');
+                btnTable.classList.add('active');
+                btnCharts.classList.remove('active');
+            }
+        }
+    </script>
+</body>
+</html>
